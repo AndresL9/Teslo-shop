@@ -1,4 +1,4 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -8,17 +8,23 @@ import { Repository } from 'typeorm';
 @Injectable()
 export class ProductsService {
 
+  private readonly logger = new Logger('producsService')
+
   constructor(@InjectRepository(Product) private readonly productRepository: Repository<Product>,
 
 ){}
   async create(createProductDto: CreateProductDto) {
     try {
+
+      if(! createProductDto.slug){
+        createProductDto.slug = createProductDto.title.toLowerCase().replaceAll(' ','_').replaceAll("'"," ")
+      }else{createProductDto.slug = createProductDto.title.toLowerCase().replaceAll(' ','_').replaceAll("'"," ")}
       const product = this.productRepository.create(createProductDto)
       await this.productRepository.save(product)
       return product;
     } catch (error) {
       console.log(error)
-      throw new InternalServerErrorException('ayuda!!!')
+      this.handleExceptions(error);
     }
   }
 
@@ -37,4 +43,18 @@ export class ProductsService {
   remove(id: number) {
     return `This action removes a #${id} product`;
   }
+
+private handleExceptions(error: any){
+
+    if(error.code === '23505'){
+     throw new BadGatewayException(error.detail);
+    }
+    this.logger.error(error)
+     throw new InternalServerErrorException('Unexpected error, check server logs');
+  }
 }
+
+
+
+
+
